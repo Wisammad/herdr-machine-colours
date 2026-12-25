@@ -12,6 +12,8 @@ GO │ LOAD 7.74/24 │ MEM 9.7/126G normal │ SWAP 3.0/16.0G │ ↓51.8M ↑3
 
 `GO` means there is room for more work. `BUSY` means the load is above the number of cores or memory is getting low. `WAIT` means the load is above twice the cores or memory is almost gone.
 
+The small percentage some people show next to each agent comes from [Agent Resource Badges](https://github.com/dlepold/herdr-agent-resource-badges).
+
 ## Install
 
 You need Herdr 0.9.5 on a Mac or Linux.
@@ -52,6 +54,7 @@ Then remove the lines you added to `config.toml`.
 
 ## Good to know
 
+- **Still slow:** typing in one of Herdr's popup terminals, Enter, and edits in the middle of a line.
 - **Passwords:** a password typed at a remote prompt can show on your screen for up to 5 seconds. To avoid that, add this to `config.toml`. The first letters you type are then slower. `"off"` turns instant typing off.
 
   ```toml

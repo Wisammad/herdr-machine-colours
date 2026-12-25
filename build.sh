@@ -5,7 +5,7 @@ TAG=v0.9.5
 ZIG_VERSION=0.16.0
 
 command -v cargo >/dev/null || { echo "Rust is needed: https://rustup.rs" >&2; exit 1; }
-target=$(command -v herdr) || { echo "Install Herdr $TAG first: https://herdr.dev" >&2; exit 1; }
+command -v herdr >/dev/null || { echo "Install Herdr $TAG first: https://herdr.dev" >&2; exit 1; }
 [ "$(herdr --version)" = "herdr ${TAG#v}" ] || { echo "This patch is for Herdr $TAG, you have $(herdr --version)" >&2; exit 1; }
 
 mkdir -p build
@@ -36,14 +36,4 @@ git apply ../../instant-typing.patch
 git apply ../../machine-colours.patch
 cargo test --locked --bin herdr -- client:: config::
 cargo build --release --locked
-
-bar="$HOME/.config/herdr/machine-bar.sh"
-mkdir -p "$HOME/.config/herdr"
-cp ../../bar.sh "$bar.new"
-mv "$bar.new" "$bar"
-
-[ -e "$target.original" ] || cp -pP "$target" "$target.original"
-cp target/release/herdr "$target.new"
-mv "$target.new" "$target"
-echo "Installed. Close the Herdr window (prefix, then q) and run herdr again."
-echo "To go back: mv '$target.original' '$target'"
+sh ../../install.sh "$PWD/target/release/herdr"

@@ -44,6 +44,7 @@ read_macos() {
     /^Pages wired down/ { wired = $4 }
     /^Pages occupied by compressor/ { compressed = $5 }
     END { printf "%.0f", (anonymous - purgeable + wired + compressed) * page / 1024 }')
+  ((used > 0)) || fail "cannot read the memory"
   read -r swap_total swap_used < <(sysctl -n vm.swapusage | awk '{ printf "%.0f %.0f\n", $3 * 1024, $6 * 1024 }')
   [[ -n ${swap_used:-} ]] || fail "cannot read the swap"
 }
