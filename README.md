@@ -61,7 +61,7 @@ Then remove the lines you added to `config.toml`.
   [remote]
   predictive_echo = "adaptive"
   ```
-- `herdr update` replaces this build, and a newer Herdr needs a newer version of this plugin.
+- `herdr update` replaces this build, and a newer Herdr needs a newer version of this plugin. After an update, delete `herdr.original` instead of going back to it.
 - On a connection that freezes now and then, typed text can occasionally jump back for a moment before it settles.
 - On Linux the bar's network part looks for an IPv4 connection. A machine with only IPv6 shows `offline`.
 - The downloads are built [on GitHub](.github/workflows/release.yml) from Herdr's own source plus [two](instant-typing.patch) [patches](machine-colours.patch). To build it yourself, clone this repo and run `./build.sh` (needs Rust, Git and Python 3).
