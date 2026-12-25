@@ -1,14 +1,14 @@
 #!/bin/sh
-# Downloads Herdr 0.9.5 with machine colours and instant typing and puts it where your herdr is now.
 set -eu
 cd "$(dirname "$0")"
 RELEASE=v1.0.0
 
 target=$(command -v herdr) || { echo "Install Herdr 0.9.5 first: https://herdr.dev" >&2; exit 1; }
 [ "$("$target" --version)" = "herdr 0.9.5" ] || { echo "This is for Herdr 0.9.5, you have $("$target" --version)" >&2; exit 1; }
-config="${XDG_CONFIG_HOME:-$HOME/.config}/herdr"
-mkdir -p "$config"
-cp bar.sh "$config/machine-bar.sh.new" && mv "$config/machine-bar.sh.new" "$config/machine-bar.sh"
+bar="$HOME/.config/herdr/machine-bar.sh"
+mkdir -p "$HOME/.config/herdr"
+cp bar.sh "$bar.new"
+mv "$bar.new" "$bar"
 
 case "$(uname -sm)" in
   "Darwin arm64") name=herdr-macos-aarch64 ;;

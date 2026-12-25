@@ -52,6 +52,12 @@ Then remove the lines you added to `config.toml`.
 
 ## Good to know
 
+- **Passwords:** a password typed at a remote prompt can show on your screen for up to 5 seconds. To avoid that, add this to `config.toml`. The first letters you type are then slower. `"off"` turns instant typing off.
+
+  ```toml
+  [remote]
+  predictive_echo = "adaptive"
+  ```
 - `herdr update` replaces this build, and a newer Herdr needs a newer version of this plugin.
 - On a connection that freezes now and then, typed text can occasionally jump back for a moment before it settles.
 - On Linux the bar's network part looks for an IPv4 connection. A machine with only IPv6 shows `offline`.

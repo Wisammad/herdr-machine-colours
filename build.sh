@@ -1,5 +1,4 @@
 #!/bin/sh
-# Builds Herdr v0.9.5 with machine colours and instant typing and puts it where your herdr is now.
 set -eu
 cd "$(dirname "$0")"
 TAG=v0.9.5
@@ -23,7 +22,8 @@ if [ -z "${ZIG:-}" ]; then
     curl -fsS https://ziglang.org/download/index.json -o build/zig.json
     set -- $(python3 -c 'import json,sys; d=json.load(open("build/zig.json"))[sys.argv[1]][sys.argv[2]]; print(d["tarball"], d["shasum"])' "$ZIG_VERSION" "$platform")
     curl -fL "$1" -o build/zig.tar.xz
-    echo "$2  build/zig.tar.xz" | shasum -a 256 -c -
+    if command -v sha256sum >/dev/null; then sum=$(sha256sum build/zig.tar.xz); else sum=$(shasum -a 256 build/zig.tar.xz); fi
+    [ "${sum%% *}" = "$2" ] || { echo "The Zig download does not match its checksum" >&2; exit 1; }
     mkdir -p build/zig && tar xf build/zig.tar.xz -C build/zig --strip-components 1
   fi
 fi
@@ -37,11 +37,13 @@ git apply ../../machine-colours.patch
 cargo test --locked --bin herdr -- client:: config::
 cargo build --release --locked
 
-config="${XDG_CONFIG_HOME:-$HOME/.config}/herdr"
-mkdir -p "$config"
-cp ../../bar.sh "$config/machine-bar.sh.new" && mv "$config/machine-bar.sh.new" "$config/machine-bar.sh"
+bar="$HOME/.config/herdr/machine-bar.sh"
+mkdir -p "$HOME/.config/herdr"
+cp ../../bar.sh "$bar.new"
+mv "$bar.new" "$bar"
 
 [ -e "$target.original" ] || cp -pP "$target" "$target.original"
-cp target/release/herdr "$target.new" && mv "$target.new" "$target"
+cp target/release/herdr "$target.new"
+mv "$target.new" "$target"
 echo "Installed. Close the Herdr window (prefix, then q) and run herdr again."
 echo "To go back: mv '$target.original' '$target'"

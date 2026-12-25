@@ -2,7 +2,7 @@
 # Two commands because Herdr cuts each one at 80 characters.
 # The macOS memory and traffic readings come from herdr-macos-statusbar, see LICENSE-macos-statusbar.
 set -u
-PATH=/usr/bin:/bin:/usr/sbin:/sbin
+export PATH=/usr/bin:/bin:/usr/sbin:/sbin LC_ALL=C
 
 fail() { echo "bar.sh: $1" >&2; exit 1; }
 
