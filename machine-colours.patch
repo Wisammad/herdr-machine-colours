@@ -1,0 +1,312 @@
+diff --git a/src/client/shell/agent_sidebar.rs b/src/client/shell/agent_sidebar.rs
+index e43ab8c..876c374 100644
+--- a/src/client/shell/agent_sidebar.rs
++++ b/src/client/shell/agent_sidebar.rs
+@@ -292,7 +292,7 @@ pub(super) fn agent_row(
+         .agent
+         .as_deref()
+         .and_then(crate::detect::parse_agent_label);
+-    let rows = crate::ui::sidebar_agent_rows(
++    let mut rows = crate::ui::sidebar_agent_rows(
+         &config.agents,
+         crate::ui::AgentTokenContext {
+             machine,
+@@ -301,7 +301,8 @@ pub(super) fn agent_row(
+             pane: agent
+                 .title
+                 .as_deref()
+-                .or_else(|| pane.and_then(|pane| pane.label.as_deref())),
++                .or_else(|| pane.and_then(|pane| pane.label.as_deref()))
++                .or(agent.terminal_title_stripped.as_deref()),
+             agent_label,
+             terminal_title: agent.terminal_title.as_deref(),
+             terminal_title_stripped: agent.terminal_title_stripped.as_deref(),
+@@ -310,6 +311,13 @@ pub(super) fn agent_row(
+         },
+         state_text,
+     );
++    if let Some(color) = machine.and_then(|label| config.agents.machine_color(label)) {
++        for token in rows.iter_mut().flatten() {
++            if matches!(token.kind, crate::ui::ResolvedTokenKind::Pane(_)) {
++                token.style.fg.get_or_insert(color);
++            }
++        }
++    }
+     Some(AgentRow {
+         pane_id: agent.pane_id.clone(),
+         status: agent.agent_status,
+diff --git a/src/client/shell/composition.rs b/src/client/shell/composition.rs
+index a46ebe8..32c8d2e 100644
+--- a/src/client/shell/composition.rs
++++ b/src/client/shell/composition.rs
+@@ -671,6 +671,7 @@ impl ClientShellState {
+                     &self.endpoints,
+                     &self.active_endpoint_id,
+                     &self.config.keybinds,
++                    &self.config.agents,
+                     &self.config.palette,
+                 )?;
+                 occlusion.cover(rendered.area);
+diff --git a/src/client/shell/config.rs b/src/client/shell/config.rs
+index e7bd568..a0afb4c 100644
+--- a/src/client/shell/config.rs
++++ b/src/client/shell/config.rs
+@@ -111,6 +111,12 @@ impl ClientShellState {
+ }
+ 
+ impl ClientShellConfig {
++    pub(super) fn machine_color(&self, label: &str) -> ratatui::style::Color {
++        self.agents
++            .machine_color(label)
++            .map_or(self.palette.text, |color| color.ratatui())
++    }
++
+     pub(crate) fn from_config(config: &Config) -> Self {
+         let theme_runtime = crate::app::client_theme_runtime_from_config(config);
+         Self {
+diff --git a/src/client/shell/endpoint_sidebar.rs b/src/client/shell/endpoint_sidebar.rs
+index 9698248..bbe47c4 100644
+--- a/src/client/shell/endpoint_sidebar.rs
++++ b/src/client/shell/endpoint_sidebar.rs
+@@ -85,7 +85,7 @@ pub(super) fn render_collapsed(
+                 rect.width.saturating_sub(1),
+                 &format!("{marker}{label}"),
+                 Style::default().fg(if endpoint.status == ClientEndpointStatus::Online {
+-                    palette.text
++                    config.machine_color(&endpoint.label)
+                 } else {
+                     palette.overlay0
+                 }),
+@@ -415,7 +415,7 @@ pub(super) fn render_expanded(
+                     endpoint,
+                     collapsed && &endpoint.endpoint_id == state.active_endpoint_id,
+                     state.machine_diagnostics,
+-                    palette,
++                    config,
+                 );
+                 hits.machines.push(MachineHit {
+                     rect,
+@@ -594,8 +594,9 @@ fn render_endpoint_row(
+     endpoint: &ClientShellEndpoint,
+     highlighted: bool,
+     auth: &super::machine_diagnostics::MachineDiagnostics,
+-    palette: &Palette,
++    config: &ClientShellConfig,
+ ) -> Rect {
++    let palette = &config.palette;
+     if highlighted {
+         buffer.set_style(rect, Style::default().bg(palette.active_row_bg));
+     }
+@@ -628,7 +629,7 @@ fn render_endpoint_row(
+                 if matches!(endpoint.status, ClientEndpointStatus::Disabled) {
+                     palette.overlay0
+                 } else {
+-                    palette.text
++                    config.machine_color(&endpoint.label)
+                 },
+             )
+             .add_modifier(Modifier::BOLD),
+diff --git a/src/client/shell/mobile.rs b/src/client/shell/mobile.rs
+index f4ae0af..f6d78e2 100644
+--- a/src/client/shell/mobile.rs
++++ b/src/client/shell/mobile.rs
+@@ -595,7 +595,7 @@ fn mobile_items(
+                         Span::styled(
+                             format!(" {}", endpoint.label),
+                             Style::default()
+-                                .fg(palette.text)
++                                .fg(config.machine_color(&endpoint.label))
+                                 .bg(background)
+                                 .add_modifier(Modifier::BOLD),
+                         ),
+@@ -693,7 +693,7 @@ fn mobile_items(
+             let foreground = if endpoint.stale() {
+                 palette.overlay0
+             } else {
+-                palette.text
++                config.machine_color(endpoint.label)
+             };
+             let dim = if endpoint.stale() {
+                 Modifier::DIM
+@@ -814,7 +814,7 @@ fn mobile_items(
+             let foreground = if endpoint.stale() {
+                 palette.overlay0
+             } else {
+-                palette.text
++                config.machine_color(endpoint.label)
+             };
+             let status = if endpoint.stale() {
+                 palette.overlay0
+diff --git a/src/client/shell/overlays.rs b/src/client/shell/overlays.rs
+index f26cc6e..ff86e3f 100644
+--- a/src/client/shell/overlays.rs
++++ b/src/client/shell/overlays.rs
+@@ -40,6 +40,7 @@ pub(crate) fn render_client_overlay(
+     endpoints: &[ClientShellEndpoint],
+     active_endpoint_id: &ClientEndpointId,
+     k: &LiveKeybindConfig,
++    agents: &crate::config::AgentsSidebarConfig,
+     p: &Palette,
+ ) -> Option<OverlayRender> {
+     if !matches!(
+@@ -65,7 +66,7 @@ pub(crate) fn render_client_overlay(
+         ClientShellOverlay::ConfirmClose(v) => render_confirm_close_overlay(b, v, p),
+         ClientShellOverlay::Help(v) => render_help_overlay(b, v, k, p),
+         ClientShellOverlay::Navigator(v) => {
+-            render_navigator_overlay(b, v, endpoints, active_endpoint_id, p)
++            render_navigator_overlay(b, v, endpoints, active_endpoint_id, agents, p)
+         }
+         ClientShellOverlay::Settings(v) => {
+             settings_overlay::render_settings_overlay(b, v, s.integration_updates_available, p)
+@@ -706,6 +707,7 @@ fn render_navigator_overlay(
+     n: &ClientNavigatorOverlay,
+     endpoints: &[ClientShellEndpoint],
+     active_endpoint_id: &ClientEndpointId,
++    agents: &crate::config::AgentsSidebarConfig,
+     p: &Palette,
+ ) -> Option<OverlayRender> {
+     let a = b.area;
+@@ -853,7 +855,9 @@ fn render_navigator_overlay(
+             Style::default()
+                 .fg(
+                     if matches!(r.target, ClientNavigatorTarget::Machine { .. }) {
+-                        p.subtext0
++                        agents
++                            .machine_color(&r.label)
++                            .map_or(p.subtext0, |color| color.ratatui())
+                     } else {
+                         p.text
+                     },
+diff --git a/src/client/shell/tests/endpoints.rs b/src/client/shell/tests/endpoints.rs
+index c0a7e52..9c6e112 100644
+--- a/src/client/shell/tests/endpoints.rs
++++ b/src/client/shell/tests/endpoints.rs
+@@ -1321,6 +1321,72 @@ fn aggregate_agents_use_configured_rows_machine_token_and_status_colors() {
+         .any(|cell| cell.symbol() == "×" && cell.fg == state.config.palette.red));
+ }
+ 
++#[test]
++fn machine_colors_reach_pane_names_and_every_machine_list() {
++    use crate::api::schema::AgentStatus;
++    use ratatui::style::Color;
++
++    let pink = Color::Rgb(0xf5, 0xc2, 0xe7);
++    let blue = Color::Rgb(0x89, 0xb4, 0xfa);
++    let white = Color::Rgb(0xff, 0xff, 0xff);
++    for (pane, pane_color) in [
++        ("'pane'", pink),
++        ("{ token = 'pane', fg = '#ffffff' }", white),
++    ] {
++        let config: Config = toml::from_str(&format!(
++            "[ui.sidebar.agents]\nrows = [[{{ token = 'machine', fg = '#89b4fa', rules = [\
++             {{ equals = 'Build', fg = '#f5c2e7', hide = true }}] }}, {pane}]]"
++        ))
++        .unwrap();
++        let mut state = ClientShellState::new(ClientShellConfig::from_config(&config));
++        let profile = remote_profile();
++        let endpoint_id = ClientEndpointId::Ssh(profile.id.clone());
++        state.set_endpoint_catalog(&[profile]);
++        state.set_endpoint_status(&endpoint_id, ClientEndpointStatus::Online);
++        state.set_snapshot(Box::new(snapshot()));
++        state.set_pane_surface(surface());
++        let mut remote = snapshot();
++        remote.boot_id = "remote-boot".into();
++        let mut unnamed = agent("remote agent", AgentStatus::Idle, 1);
++        unnamed.terminal_title_stripped = Some("Zebra".into());
++        remote.agents = vec![unnamed];
++        remote.panes.clear();
++        state.set_endpoint_snapshot(&endpoint_id, Box::new(remote));
++
++        let colors = |state: &mut ClientShellState, width, text: &str| {
++            let buffer = state
++                .compose(width, 28)
++                .expect("endpoint frame")
++                .to_ratatui_buffer()
++                .expect("frame should reconstruct");
++            let cells = buffer.content();
++            (0..cells.len())
++                .filter(|start| {
++                    text.chars().enumerate().all(|(offset, character)| {
++                        cells
++                            .get(start + offset)
++                            .is_some_and(|cell| cell.symbol() == character.to_string())
++                    })
++                })
++                .map(|start| cells[start].fg)
++                .collect::<Vec<_>>()
++        };
++        assert_eq!(colors(&mut state, 100, "Zebra"), [pane_color]);
++        assert_eq!(colors(&mut state, 100, "Build"), [pink]);
++        assert!(colors(&mut state, 100, "▾ Local").contains(&blue));
++        state.sidebar_collapsed = true;
++        assert_eq!(colors(&mut state, 100, "▾2"), [pink]);
++        state.sidebar_collapsed = false;
++        state.compose(44, 28).expect("mobile frame");
++        state.mode = ClientShellMode::Navigate;
++        let narrow = colors(&mut state, 44, "Build");
++        assert!(narrow.len() > 1 && narrow.iter().all(|color| *color == pink));
++        state.mode = ClientShellMode::Terminal;
++        state.open_navigator_overlay();
++        assert_eq!(colors(&mut state, 100, "Build"), [pink]);
++    }
++}
++
+ #[test]
+ fn current_workspace_agent_view_excludes_same_workspace_id_on_other_machine() {
+     use crate::api::schema::AgentStatus;
+diff --git a/src/client/shell/tests/graphics.rs b/src/client/shell/tests/graphics.rs
+index 6622e3d..9936708 100644
+--- a/src/client/shell/tests/graphics.rs
++++ b/src/client/shell/tests/graphics.rs
+@@ -346,6 +346,7 @@ fn every_dialog_and_menu_occludes_its_panel_not_the_whole_screen() {
+                 &state.endpoints,
+                 &state.active_endpoint_id,
+                 &state.config.keybinds,
++                &state.config.agents,
+                 &state.config.palette,
+             ),
+         }
+diff --git a/src/config/sidebar.rs b/src/config/sidebar.rs
+index 9a4cb5e..12e876b 100644
+--- a/src/config/sidebar.rs
++++ b/src/config/sidebar.rs
+@@ -435,6 +435,19 @@ impl AgentsSidebarConfig {
+             .and_then(|agent| self.rows_by_agent.get(crate::detect::agent_label(agent)))
+             .unwrap_or(&self.rows)
+     }
++
++    pub(crate) fn machine_color(&self, label: &str) -> Option<SidebarTokenColor> {
++        self.rows.iter().flatten().find_map(|token| match token {
++            AgentSidebarToken::Styled {
++                token,
++                style,
++                rules,
++            } if **token == AgentSidebarToken::Machine => {
++                rules::matching_color(rules, label).or(style.fg)
++            }
++            _ => None,
++        })
++    }
+ }
+ 
+ impl Default for AgentsSidebarConfig {
+diff --git a/src/config/sidebar/rules.rs b/src/config/sidebar/rules.rs
+index 049e097..76b5392 100644
+--- a/src/config/sidebar/rules.rs
++++ b/src/config/sidebar/rules.rs
+@@ -193,6 +193,15 @@ pub(super) fn matching_style(
+     Some(base)
+ }
+ 
++/// The colour a value's rule sets, also when that rule hides the value.
++pub(super) fn matching_color(rules: &[SidebarTokenRule], value: &str) -> Option<SidebarTokenColor> {
++    rules
++        .iter()
++        .find(|rule| rule.matches(value, &mut None))?
++        .style
++        .fg
++}
++
+ #[cfg(test)]
+ mod tests {
+     use super::*;

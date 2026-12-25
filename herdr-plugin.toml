@@ -1,0 +1,9 @@
+id = "wisammad.machine-colours"
+name = "Machine Colours"
+version = "1.0.0"
+min_herdr_version = "0.9.5"
+description = "A colour per machine on the pane names in the agents list, and a top-right bar with the load, memory, swap and network of the machine you are looking at. Replaces your Herdr 0.9.5 with a patched build and keeps the original."
+platforms = ["macos", "linux"]
+
+[[build]]
+command = ["sh", "install.sh"]

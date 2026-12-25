@@ -1,0 +1,25 @@
+[ui]
+agent_panel_sort = "priority"
+tab_bar_right_separator = " │ "
+tab_bar_right = [
+  { type = "command", command = "~/.config/herdr/machine-bar.sh machine", interval_seconds = 5, timeout_seconds = 5 },
+  { type = "command", command = "~/.config/herdr/machine-bar.sh net", interval_seconds = 5, timeout_seconds = 5 },
+]
+
+[ui.sidebar.agents]
+rows = [
+  [
+    "state_icon",
+    { token = "machine", rules = [
+      { equals = "Local", fg = "#89b4fa", hide = true },
+      { equals = "my-server", fg = "#f5c2e7", hide = true },
+      { equals = "my-pi", fg = "#fab387", hide = true },
+    ] },
+    { token = "pane", bold = true },
+    { token = "workspace", fg = "#9399b2", bold = false },
+  ],
+  ["agent"],
+]
+
+[theme.custom]
+active_row_bg = "#2f5a3a"
